@@ -1,5 +1,7 @@
 # MS Base Improvement Plan
 
+> Historical plan for the pre-PLTS base scaffold. It is not the active implementation plan for this PLTS repository; see `PLTS_V1_IMPLEMENTATION.md` for current follow-up work.
+
 This plan follows the audit in [`MS_BASE_AUDIT_REPORT.md`](MS_BASE_AUDIT_REPORT.md). Each phase has a small scope and an independent verification gate. It does not create EMS domain entities or business behavior. No implementation is included in this document.
 
 ## Phase 0 — Confirm baseline and decisions

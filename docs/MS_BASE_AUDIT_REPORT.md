@@ -1,5 +1,7 @@
 # MS Base Repository Audit
 
+> Historical audit of the pre-PLTS base scaffold. This repository now implements PLTS V1; use `PLTS_V1_IMPLEMENTATION.md` and the current root README for active architecture and behavior.
+
 **Scope:** read-only audit of the repository as inspected on 2026-12-25. No application source, dependency, configuration, Docker, or test files were changed. The only workspace edits for this audit are this report and `docs/MS_BASE_IMPROVEMENT_PLAN.md`.
 
 **Evidence note:** Findings below are based on checked-in source/configuration and test files. Tests and builds were not run. A pre-existing working-tree change was present in `mvnw.cmd` (`git status --short` reported `M mvnw.cmd`); it was left untouched and is not attributed to this audit.

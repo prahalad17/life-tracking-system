@@ -13,9 +13,9 @@ import io.swagger.v3.oas.annotations.info.Info;
 @Configuration
 @OpenAPIDefinition(
         info = @Info(
-                title = "MS Base",
+                title = "Personal Life Tracking System API",
                 version = "1.0",
-                description = "REST API"
+                description = "Daily records, journals, life pillars, manual metrics, and EMS activity reporting."
         )
 )
 public class OpenApiConfig {

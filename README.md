@@ -1,76 +1,91 @@
-# MS Base
+# Personal Life Tracking System
 
-A small Spring Boot 4 / Java 25 starting point for REST microservices. It provides common service infrastructure; add each application's domain model, migrations, endpoints, and business rules in the service built from this repository.
+PLTS is an independently deployable LifeTrack service for recording daily life information and viewing personal history. V1 owns day entries, mood selections, journals, life pillars, manual pillar metrics, and reports built from execution activity supplied by EMS.
 
-## Included
+## LifeTrack boundaries
 
-- Spring MVC, Bean Validation, Spring Data JPA, and configurable MySQL/H2 drivers
-- Stateless Spring Security resource-server support for JWTs from an external OIDC provider (for example Keycloak). This service does not issue tokens, register users, or store credentials.
-- JPA auditing (`createdAt`, `updatedAt`, `createdBy`, `updatedBy`) with external JWT subject IDs
-- Shared API/page response types, pageable and JPA specification helpers, and centralized API errors
-- OpenAPI UI and Actuator health/info endpoints
-- Local, dev, and test profiles; Docker runtime image and MySQL Compose setup
+| System | Owns | PLTS relationship |
+| --- | --- | --- |
+| GMS | Goals, goal definitions, and goal progress | No V1 integration |
+| EMS | Execution actions, status, completion time, optional score, and pillar attribution | PLTS accepts an action update and aggregates the supplied score and pillar |
+| PLTS | Daily records, mood, journals, user pillars, manual measurements, and reporting | Independent database and API |
 
-## Start locally
+PLTS never writes to another service's database and does not copy the EMS action model. An action score is optional and belongs to EMS. PLTS counts eligible completed actions and sums only scores EMS supplied. An unscored completion counts as activity and adds no numeric score. Pillar attribution comes from EMS; PLTS does not classify an action or create a score for it.
 
-1. Copy `.env.example` to `.env` and configure the database values. Docker Compose reads `.env` automatically. Start a compatible MySQL instance, or use `docker compose up -d mysql`.
-2. Start the app with `bash scripts/run-local.sh` (Windows PowerShell: `./scripts/run-local.ps1`). These scripts load `.env` and select the `local` profile. The application itself defaults to `prod`, which requires explicit database settings and OIDC configuration instead of silently starting open.
-3. Open `http://localhost:8080/swagger-ui.html` or `http://localhost:8080/actuator/health`.
+## V1 capabilities
 
-To use an in-memory database for development, set `SPRING_DATASOURCE_URL=jdbc:h2:mem:app;MODE=MySQL;DB_CLOSE_DELAY=-1`, `SPRING_DATASOURCE_USERNAME=sa`, and `SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.h2.Driver` in the environment. Spring Boot environment-variable overrides take precedence over profile configuration.
+- One lazily created day entry per user and local calendar date, with an optional primary mood and short summary.
+- Daily, weekly, and monthly completed-action totals, supplied score sums, and pillar groupings.
+- Multiple DAILY journals per day and GENERAL journals without a day association. Journal content is structured TipTap JSON stored as PostgreSQL JSONB.
+- User-managed pillars; the illustrative nine names in the handoff are not seeded as final product choices.
+- Generic INTEGER or DECIMAL metrics under a pillar, with manually entered historical values, latest value, and paginated history.
+- JWT ownership checks, optimistic versions on mutable records, and idempotent upserts of EMS action contributions.
 
-## External authentication
+## Run locally
 
-Set `OAUTH2_ISSUER_URI` to the exact issuer URL in tokens from your OIDC provider (for Keycloak, commonly `https://host/realms/{realm}`). When set, the service validates bearer JWT signatures and issuer using the provider's OIDC metadata/JWKS, and requires authentication for all routes except health, Swagger, OpenAPI docs, and `/error`. Keep authorization decisions (roles/scopes/ownership) in each service; validating a token alone does not grant domain permissions.
+Copy `.env.example` to `.env`, then start the app and PostgreSQL:
 
-When the issuer is empty, routes are permitted without authentication only under the `local` and `test` profiles to support a fresh scaffold. Startup fails under other profiles until an issuer and at least one accepted audience are configured. Set comma-separated token audiences with `OAUTH2_AUDIENCES`; tokens must contain at least one matching `aud` claim. Configure comma-separated browser origins with `CORS_ALLOWED_ORIGINS`; credentials are disabled by default. Keep origins explicit.
-
-Auditing stores the JWT `sub` claim as a string, so it supports opaque identity-provider subject IDs. Requests without an authenticated principal leave the audit actor empty. If an application needs a different claim, customize `AuditorAwareImpl` there.
-
-Each HTTP request receives an `X-Request-Id` response header. A safe incoming value is reused; missing or malformed values are replaced with a generated ID. The ID is included in application logs and API error envelopes, so it can be used to correlate a client report with server logs.
-
-## Database and profiles
-
-`APP_PROFILE` defaults to `prod`; select `local` explicitly for a fresh scaffold. `dev` uses the same environment-driven MySQL connection settings. Profiles use `DB_DDL_AUTO=validate` by default and avoid logging SQL or bind values. Flyway is included for versioned migrations. Add SQL migrations under `src/main/resources/db/migration` (for example `V1__create_customer.sql`) before adding corresponding entities, and keep Hibernate schema mutation disabled outside disposable test databases. Tests use H2 with create/drop.
-
-## Docker Compose
-
-Build the jar first, then run:
-
-```bash
-bash ./mvnw -DskipTests package
+```powershell
+Copy-Item .env.example .env
 docker compose up --build
 ```
 
-Compose starts MySQL and waits for its health check before starting the service. It uses the database name and credentials in `.env`; the example credentials are for local development only. For a direct Maven launch, `.env` points at `localhost` and the same credentials, so the Compose MySQL container can serve both workflows.
+The API listens on port `8080`. Swagger UI is at [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html), and health is at [http://localhost:8080/actuator/health](http://localhost:8080/actuator/health).
 
-The application image runs as an unprivileged user and exposes an actuator-backed container health check. The production profile is the default; configure `DB_HOST`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `OAUTH2_ISSUER_URI`, and `OAUTH2_AUDIENCES` in deployed environments.
+For a Maven launch against Compose PostgreSQL:
 
-Graceful shutdown allows up to 20 seconds for in-flight requests to finish. Spring Boot health probes are enabled at `/actuator/health/liveness` and `/actuator/health/readiness`; use readiness for traffic routing and liveness for restart decisions. Only health and info actuator endpoints are exposed over HTTP.
+```powershell
+docker compose up -d postgres
+./mvnw.cmd spring-boot:run
+```
 
-## Make this your service
+Local Compose uses the explicit `local` profile and example credentials. Production uses the `prod` profile, PostgreSQL, deployment-managed secrets, `OAUTH2_ISSUER_URI`, and at least one `OAUTH2_AUDIENCES` value. Configure the browser origin in `CORS_ALLOWED_ORIGINS`.
 
-Update the Maven `groupId`/`artifactId`, Spring application name, Java package (`com.base`), OpenAPI metadata, and Docker/Compose names. Add domain entities and repositories, versioned database migrations, controllers, DTOs, and service-layer logic. Pass endpoint-specific allowlists to `SpecificationBuilderUtil.build` and `PageableBuilderUtil.build`; paging is capped at 100 rows. Supported filters are `EQUALS`, `NOT_EQUALS`, `GREATER_THAN`, `LESS_THAN`, `LIKE`, `IN` (non-empty array), and `BETWEEN` (two comparable values). Values must match the Java type of each allowlisted entity field; parse date/time values in the consuming service before building the specification. Add service-specific authorization rules and audiences before deployment. GitHub Actions runs the Maven verification lifecycle on pushes and pull requests and checks pull requests for newly introduced vulnerable dependencies; Dependabot checks Maven, Docker, and Actions dependencies weekly. Production startup requires explicit database settings plus an issuer and at least one non-empty audience; missing OIDC settings produce an immediate startup error.
+## API map
 
-### Java package layout
+Business routes are under `/api/v1`; normal REST responses are returned without a success envelope.
 
-The `com.base` package is organized by responsibility. Keep application-specific code in the matching package as you add features:
-
-| Package | Contents |
+| Area | Routes |
 | --- | --- |
-| `config` | Spring and infrastructure configuration |
-| `controller` | REST controllers and HTTP request/response orchestration |
-| `dto.request`, `dto.response` | Application-specific request and response DTOs |
-| `entity` | JPA entities and persistence base types |
-| `enums` | Shared and domain enum types |
-| `exception` | Domain exceptions and API error handling |
-| `mapper` | DTO/entity mapping components |
-| `repository` | Spring Data repositories and persistence queries |
-| `scheduler` | Scheduled/background jobs |
-| `service` | Service contracts and business operations |
-| `service.impl` | Service contract implementations |
-| `common.dto`, `common.search` | Cross-feature API DTOs and search primitives |
-| `security` | Authentication integration and request security helpers |
-| `util` | Stateless reusable utility classes |
+| Time zone | `GET`, `PUT /preferences/time-zone` |
+| Days and moods | `PUT /days`, `GET /days/{date}`, `GET /days?from=&to=`, `GET /moods`, `GET /days/{date}/action-contributions` |
+| Journals | `POST /journals`, `GET /journals`, `GET /journals/{id}`, `PUT /journals/{id}`, `DELETE /journals/{id}`; list by `type`, `date`, or `from`/`to` |
+| Pillars | `POST`, `GET /pillars`, `PUT /pillars/{pillarId}` |
+| Pillar activity | `GET /pillars/{pillarId}/activity-summary?from=&to=&granularity=` |
+| Metric definitions | `POST`, `GET /pillars/{pillarId}/metrics`, `PUT /metrics/{metricId}`; set `active=false` to disable |
+| Metric values | `POST`, `GET /metrics/{metricId}/entries`, `GET /metrics/{metricId}/latest`, `PUT`, `DELETE /metric-entries/{entryId}` |
+| Performance | `GET /performance?from=&to=&granularity=DAILY\|WEEKLY\|MONTHLY` |
+| EMS integration | `POST /integrations/ems/action-events` |
 
-Keep controllers thin: validate and translate HTTP input, delegate business operations to a service, and return a response DTO. Put business rules in a service interface and its `service.impl` implementation; repositories should handle persistence only. Add feature-specific subpackages when a service grows (for example `controller.customer` and `service.impl.customer`) while retaining these responsibility boundaries. Empty package placeholders are checked in so the layout is present in every clone.
+Lists use `page` and `size`; size is limited to 100. Journal and metric history are paginated. Updates to existing days, journals, pillars, metrics, and metric entries must send the current `version`.
+
+## EMS integration contract
+
+`POST /api/v1/integrations/ems/action-events` requires the JWT authority `SCOPE_plts.ems.write`. Its normalized request contains `actionId`, `userId`, `status`, optional `completedAt`, optional `score`, optional `pillarCode`, and recommended `eventId`, `sourceVersion`, and `sourceUpdatedAt`. The endpoint records one current contribution per stable EMS action ID. A source version at or below the stored version is ignored, so duplicate and out-of-order updates do not double count. `COMPLETED` is the eligible status; `IN_PROGRESS`, `PARTIALLY_COMPLETED`, `AVOIDED`, and the explicit integration tombstone status `DELETED` remove that action from completed totals.
+
+Before the first completed action is accepted for a user, the user must set an IANA time zone with `PUT /api/v1/preferences/time-zone`. PLTS uses that time zone to derive the day from the EMS completion timestamp. No server-local timezone or implicit UTC fallback is used. Missing pillar codes remain unclassified; they are included in overall counts and appear with a null `pillarCode` in performance summaries, but do not appear under an owned pillar.
+
+The current EMS repository is not yet a usable source for this integration. Its `ActionEntry` entity has a status and `loggedAt`, but no score or pillar field. Its DTO/migration also disagree with the entity: the DTO refers to `occurredAt`, the entity exposes `loggedAt` and `actionEntryDate`, and the migration defines `occurred_at` without the entity's status/date fields. There is no event contract in that repository. An EMS adapter or contract update must resolve these differences and supply score/pillar snapshots before live activity can flow to PLTS. PLTS does not infer either field. See [the implementation map](docs/PLTS_V1_IMPLEMENTATION.md).
+
+## Data and score behavior
+
+- Daily score totals are sums of non-null EMS scores. The total is `null` when no completed action in that period has a score; action count is still zero or positive independently.
+- A completed action is counted once by EMS source action ID. A later completion correction moves its contribution to the new local date; a non-completed status or `DELETED` removes it from active reporting while retaining the latest source reference.
+- Each contribution stores the observed score and pillar code as a PLTS-side snapshot. There are no cross-database foreign keys.
+- Manual metric entries never affect action counts or scores. Metric definitions are not specialized health, fitness, or finance apps and do not calculate derived values.
+- Journal updates accept a structured TipTap document (`content_format=tiptap-json-v1`) with a bounded node/mark set and safe link schemes. The API stores no generated HTML.
+
+## Project structure
+
+Domain controllers and DTOs follow the base service conventions under `controller`, `dto`, `entity`, `repository`, and `service.impl`. Shared JWT, auditing, request ID, error, OpenAPI, PostgreSQL, Flyway, and container infrastructure remain from the base. The original handoff is kept in [`docs/reference/PLTS_V1_System_Specification_and_Codex_Handoff.docx`](docs/reference/PLTS_V1_System_Specification_and_Codex_Handoff.docx).
+
+## Current implementation gaps
+
+- The EMS repository currently has no score or pillar properties and no published action event/API contract. PLTS's secured receiver is ready for a contract adapter, but direct ingestion is not connected.
+- The final names and descriptions for the user's pillars remain a product decision, so PLTS does not seed nine speculative pillars.
+- The existing Angular workspace has TipTap dependencies but no journal editor surface. The backend accepts the structured format; UI authoring and rendering still need integration work.
+- The integration contract snapshots the latest source update per action. Long-term source event history and replay storage depend on the platform's eventual delivery mechanism.
+
+## Build and checks
+
+Use Java 25 and the Maven wrapper. Run `./mvnw --batch-mode verify` (PowerShell: `./mvnw.cmd --batch-mode verify`). CI runs the same lifecycle and builds the PLTS image. PostgreSQL remains the deployment database; Compose is local development only.

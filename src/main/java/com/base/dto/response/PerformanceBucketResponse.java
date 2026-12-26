@@ -1,0 +1,8 @@
+package com.base.dto.response;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+public record PerformanceBucketResponse(LocalDate periodStart, long completedActionCount,
+                                        BigDecimal scoredActionTotal, List<MoodObservation> moods) { }

@@ -46,6 +46,11 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, "BUSINESS_RULE_VIOLATION", ex.getMessage());
     }
 
+    @ExceptionHandler(DataConflictException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataConflict(DataConflictException ex) {
+        return error(HttpStatus.CONFLICT, "DATA_CONFLICT", ex.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorResponse> handleValidationException(MethodArgumentNotValidException ex) {
         Map<String, List<String>> fieldErrors = ex.getBindingResult().getFieldErrors().stream()

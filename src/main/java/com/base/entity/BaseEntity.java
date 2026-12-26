@@ -43,7 +43,7 @@ public abstract class BaseEntity {
     private String updatedBy;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "record_status", nullable = false, length = 20)
     private RecordStatus recordStatus = RecordStatus.ACTIVE;
 
     /* -------- lifecycle methods -------- */
